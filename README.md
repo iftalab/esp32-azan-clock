@@ -45,6 +45,10 @@ in two hours and ten minutes." The trick is cutting at phrase boundaries, not
 words. My first attempt concatenated single words with no gaps and produced
 something no human could parse.
 
+One button asks it what's next. Ask during the Fajr window and it answers with
+sunrise instead, because that's the deadline that actually matters. See
+[Buttons](#buttons).
+
 ## Hardware
 
 Waveshare ESP32-S3-AUDIO-Board. ESP32-S3R8, 16 MB flash, 8 MB OPI PSRAM, and
@@ -160,11 +164,55 @@ minute off 2026.
 
 ## Buttons
 
-| Key | Press | Hold |
-|-----|-------|------|
-| 1 | play the adhan, or stop it if it's playing | — |
-| 2 | speak the next prayer and the time left | — |
-| 3 | volume: quiet, normal, loud (saved to NVS) | re-sync WiFi, NTP, times |
+Three buttons, no screen. A tap fires on release, a hold fires at 1.2 seconds,
+and every action answers out loud so you never have to look at the thing.
+
+| Key | Tap | Hold 1.2 s |
+|-----|-----|------------|
+| 1 | play the adhan; press again to stop it | — |
+| 2 | **how long until the next prayer** | — |
+| 3 | volume: quiet, normal, loud — saved to NVS | re-sync WiFi, NTP and prayer times |
+
+### Key 2 is the one that matters
+
+Ask it at three in the afternoon and it says *"Next prayer is Maghrib, in two
+hours and ten minutes."* Fine. Useful.
+
+But ask it at five in the morning and it says **"Sunrise is in forty-one
+minutes."**
+
+That's the feature. Fajr isn't a moment, it's a window, and the window closes
+at sunrise — miss it and you've missed the prayer. So sunrise sits in the
+prayer table as a full slot of its own, and between Fajr and sunrise the
+"what's next" answer is deliberately *not* Dhuhr. Dhuhr is seven hours away and
+nobody standing in a dark kitchen at 5 a.m. cares. What you want to know is how
+much of the window is left.
+
+`nextPrayer()` walks the six slots in chronological order and returns the first
+one still ahead. Because sunrise is slot 1, it falls out of the same loop for
+free — no special case, no branch. The speech clips are indexed by slot, so
+slot 1 just happens to be phrased *"Sunrise is in"* instead of *"Next prayer
+is…"*. Past Isha the loop runs off the end, so it reaches into tomorrow's table
+and counts across midnight to tomorrow's Fajr.
+
+One press. No screen, no phone, no arithmetic before dawn.
+
+### The rest of it
+
+The volume clip speaks the level you just landed on, so you can cycle it in the
+dark and hear where you are without waking anyone.
+
+Holding Key 3 forces a full re-sync: WiFi, then NTP into the RTC, then a fresh
+pull of the year's times. The ring goes blue while it works, and it tells you
+*"synced"* or *"offline"* at the end. This is the only thing in the whole
+project that needs a network, and you have to ask for it by hand.
+
+Key 1 has a subtlety that took two goes to get right. The press that stops the
+adhan is still physically down when playback ends, so its release used to
+register as a brand new tap and start the adhan over again. `playAdhan()` now
+drains the keys before returning, and the main loop re-reads the key state
+after any blocking action instead of trusting the snapshot it took on the way
+in. Both halves are needed. With only one, it still restarts.
 
 ## A word about volume
 
