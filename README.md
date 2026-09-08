@@ -1,79 +1,103 @@
 # esp32-azan
 
-An offline adhan (call-to-prayer) clock on a **Waveshare ESP32-S3-AUDIO-Board**.
+A clock that knows when to pray.
 
-It keeps a year of prayer times in flash, tracks the date on a battery-backed
-RTC, and plays the adhan through the on-board Class-D amp at each prayer. WiFi
-is optional — it is only used to correct RTC drift and pull a new year of
-times. Pull the network and it keeps working.
+No app. No account. No cloud service that will be sunset in three years. It
+sits on a shelf, keeps its own time, and five times a day it calls the adhan
+through a speaker about the size of a coin.
 
-It also talks: a set of pre-rendered speech clips lets it announce the next
-prayer and how long is left, with no TTS on the device.
+Unplug the router and it keeps calling.
 
-## Features
+## How it works
 
-- **Fully offline.** A year of prayer times per 4.4 KB table, generated on the
-  host from the [Aladhan API](https://aladhan.com/prayer-times-api) and flashed
-  into LittleFS. WiFi and NTP are a convenience, not a dependency.
-- **Battery-backed RTC** (PCF85063) survives power cuts.
-- **Spoken status.** 84 clips cut at phrase boundaries — "Next prayer is
-  Maghrib, in two hours and ten minutes."
-- **RGB status ring.** Green when armed, amber in the ten minutes before a
-  prayer, animated during playback.
-- **Three buttons** for play/stop, "what's next", and volume — no app, no
-  companion phone, no cloud account.
+The hard part of a prayer clock isn't the audio. It's knowing what time Asr is
+in February without asking anyone.
+
+So it doesn't ask. A year of prayer times is 366 days x 6 prayers x one
+`uint16` of minutes past midnight — 4,392 bytes. That fits in flash with room
+left over for a decade of it. `tools/tools_gen_years.py` pulls a year from the
+Aladhan API on the host, packs it, and you flash it with the filesystem. The
+device does one array lookup a minute and otherwise leaves the network alone.
+
+A PCF85063 with a coin cell holds the date through a power cut. WiFi exists
+only to fix the ~10 minutes a year the RTC drifts, and to fetch next year when
+the time comes. Neither is load-bearing.
+
+The adhan is a 16 kHz mono WAV, streamed off LittleFS straight into I2S. No
+decoder, no PSRAM buffer, no MP3 library. The ESP32 does nothing but copy bytes
+from flash to the codec and duplicate each mono sample into both stereo slots.
+It's the least clever way to do it and it has never once glitched.
+
+It also talks. There's no TTS on a microcontroller this size, so 84 clips get
+rendered on a Mac with `say` and stitched at runtime — "Next prayer is Maghrib,
+in two hours and ten minutes." The trick is cutting at phrase boundaries, not
+words. My first attempt concatenated single words with no gaps and produced
+something no human could parse.
 
 ## Hardware
 
-Waveshare ESP32-S3-AUDIO-Board (ESP32-S3R8, 16 MB flash, 8 MB OPI PSRAM).
+Waveshare ESP32-S3-AUDIO-Board. ESP32-S3R8, 16 MB flash, 8 MB OPI PSRAM, and
+most of the peripherals already soldered on.
 
-| Part | Address / pin | Role |
-|------|---------------|------|
+| Part | Where | Job |
+|------|-------|-----|
 | ES8311   | I2C `0x18` | audio codec, speaker out |
-| ES7210   | I2C `0x40` | mic ADC (unused here) |
-| PCF85063 | I2C `0x51` | RTC, keeps time when powered off |
+| ES7210   | I2C `0x40` | mic ADC, unused here |
+| PCF85063 | I2C `0x51` | RTC, survives power loss |
 | TCA9555  | I2C `0x20` | GPIO expander — amp enable, 3 keys |
-| NS4150B  | —          | mono Class-D amplifier |
-| WS2812B  | `GPIO38`   | 7-LED RGB ring |
+| NS4150B  | —          | mono Class-D amp |
+| WS2812B  | `GPIO38`   | 7-LED status ring |
 
-I2C is SDA `GPIO11` / SCL `GPIO10`. I2S is MCLK `GPIO12`, BCLK `GPIO13`,
-LRCK `GPIO14`, data out `GPIO16`. Full pinout and the hardware gotchas are in
-[CLAUDE.md](CLAUDE.md).
+I2C is SDA `GPIO11`, SCL `GPIO10`. I2S is MCLK `GPIO12`, BCLK `GPIO13`,
+LRCK `GPIO14`, data out `GPIO16`.
+
+Three things that cost me an evening each, so they won't cost you one:
+
+**Never write to port 0 of the TCA9555.** Two of those pins will disable USB
+and force you into manual download mode before every single flash. Which two
+depends on who you ask — the schematic and Waveshare's own demo code disagree
+by one. I stopped caring and only ever read-modify-write port 1.
+
+**The ring is RGB order, not GRB.** WS2812B is conventionally GRB and every
+example you'll find says so. This one isn't. I spent a while wondering why the
+error colour was green.
+
+**Volume is not a percentage.** More on that below.
 
 ## Layout
 
 ```
 azan/                the sketch
-  azan.ino           scheduler, key handling, boot sequence
+  azan.ino           scheduler, keys, boot sequence
   audio.*            ES8311 + I2S bring-up, WAV streaming, chimes
-  speech.*           stitches speech clips into spoken sentences
-  prayer.*           prayer-time tables, Aladhan refresh
+  speech.*           stitches clips into sentences
+  prayer.*           the tables, and the Aladhan refresh
   rtc.*              PCF85063
-  ring.*             WS2812B status ring
+  ring.*             status ring
   config.h           location, volume, pins, behaviour
-  secrets.h.example  copy to secrets.h for WiFi
-  data/              LittleFS image contents
-    adhan.wav        16 kHz/16-bit mono, plays with no decoder
-    p2026.bin        366 days x 6 prayers, uint16 minutes past midnight
+  secrets.h.example  copy to secrets.h if you want WiFi
+  data/              goes into LittleFS
+    adhan.wav        16 kHz/16-bit mono
+    p2026.bin        a year, 4,392 bytes
     sp/              84 speech clips
 tools/
-  tools_gen_years.py   builds pYYYY.bin from the Aladhan API
-  tools_gen_speech.sh  renders the speech clips with macOS `say` + ffmpeg
+  tools_gen_years.py   builds the tables
+  tools_gen_speech.sh  builds the clips
 ```
 
 ## Build
 
 ```sh
-cp azan/secrets.h.example azan/secrets.h    # optional; runs offline without it
-$EDITOR azan/config.h                       # set LAT/LON/METHOD/TZ_SPEC
+cp azan/secrets.h.example azan/secrets.h    # optional
+$EDITOR azan/config.h                       # LAT, LON, METHOD, TZ_SPEC
 
 FQBN=$(cat .fqbn)
 arduino-cli compile -b "$FQBN" azan
 arduino-cli upload  -b "$FQBN" -p /dev/cu.usbmodem101 azan
 ```
 
-Then flash the filesystem image (the app must go first — it rewrites the
-partition table):
+Then the filesystem. App first — it rewrites the partition table, and it will
+happily take your data with it.
 
 ```sh
 MKLFS=~/Library/Arduino15/packages/esp32/tools/mklittlefs/4.0.2-db0513a/mklittlefs
@@ -83,37 +107,66 @@ esptool --chip esp32s3 --port /dev/cu.usbmodem101 --baud 460800 \
   0x410000 /tmp/littlefs.bin
 ```
 
-Libraries: `es8311` and `es7210` from Waveshare's demo ZIP. I2S uses `ESP_I2S`
-from the ESP32 core.
+You need `es8311` and `es7210` from Waveshare's demo ZIP. I2S comes from
+`ESP_I2S` in the core.
 
-## Configuring for your location
+If auto-reset into download mode stops working — and it will, eventually, with
+no warning and no process holding the port — hold BOOT, tap RESET, release
+BOOT, and run esptool with `--before no-reset`. I never found the software
+fix.
 
-`azan/config.h` holds latitude, longitude, Aladhan calculation method, Asr
-school and a POSIX timezone string. Defaults are Dubai, method 16, school 0.
+## Making it yours
 
-Regenerate the prayer tables for your settings:
+`azan/config.h` holds latitude, longitude, the Aladhan calculation method, the
+Asr school, and a POSIX timezone string. It ships set for Dubai, method 16,
+school 0. Note that POSIX inverts the sign: UTC+4 is written `<+04>-4`.
+
+Change those, then rebuild the tables:
 
 ```sh
-python3 tools/tools_gen_years.py        # writes azan/data/pYYYY.bin
+python3 tools/tools_gen_years.py     # writes azan/data/pYYYY.bin
 ```
 
-## Controls
+Regenerate them every couple of years. The times aren't identical year to
+year — leap days shift the calendar against the sun, so 2028 drifts about a
+minute off 2026.
 
-| Key | Tap | Hold 1.2 s |
-|-----|-----|------------|
-| Key1 | play the adhan / stop it while playing | — |
-| Key2 | speak the next prayer and time remaining | — |
-| Key3 | cycle volume quiet/normal/loud (saved to NVS) | re-sync WiFi, NTP and prayer times |
+## Buttons
 
-**Volume is nonlinear** and the amp is louder than you expect. `es8311` maps
-`0..100` onto a register where each step is 0.5 dB — 30 is inaudible, 85 is
-painful. Usable range is roughly 65–78; the default is 72.
+| Key | Press | Hold |
+|-----|-------|------|
+| 1 | play the adhan, or stop it if it's playing | — |
+| 2 | speak the next prayer and the time left | — |
+| 3 | volume: quiet, normal, loud (saved to NVS) | re-sync WiFi, NTP, times |
+
+## A word about volume
+
+The ES8311 driver takes 0 to 100 and it looks like a percentage. It is not.
+It computes `reg = volume * 256 / 100 - 1` and writes a register where 0 is
+−95.5 dB and every step is half a decibel.
+
+| volume | gain | in practice |
+|--------|------|-------------|
+| 30 | −58 dB | silence |
+| 65 | −13 dB | quiet |
+| 72 | −4 dB | correct |
+| 85 | +12.5 dB | clears the room |
+
+Anything below 65 you won't hear. Anything above 78 you'll hear from outside.
+The default is 72, with a 150 ms fade-in so it doesn't crack the speaker on the
+first sample.
+
+Test at 68 before you trust it at 3 a.m.
 
 ## Notes
 
-- `data/adhan.wav` is a recording of the Madinah adhan, included for
-  convenience. Drop in any 16 kHz/16-bit mono WAV to replace it.
-- Speech clips are generated with macOS `say` (voice Daniel). Prayer names are
-  spelled phonetically in `tools_gen_speech.sh` or the voice mangles them.
-- Prayer times are *not* identical year to year — leap years shift the calendar
-  against the sun by about a minute.
+`data/adhan.wav` is a Madinah recording, included so the thing works out of the
+box. Any 16 kHz/16-bit mono WAV will do — the MIT licence on this repo covers
+the code, not that file.
+
+The speech clips come from macOS `say`, voice Daniel. Prayer names have to be
+misspelled to come out right: `Fazaar`, `Juhaar`, `Asaar`, `Magreeb`, `Ishaa`.
+Spell Fajr correctly and Daniel calls it "Fajjer".
+
+`BOOT_DEMO` in `config.h` plays the full adhan once on every boot. Useful while
+you're showing it off. Turn it off before it lives on a shelf.
