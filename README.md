@@ -8,6 +8,17 @@ through a speaker about the size of a coin.
 
 Unplug the router and it keeps calling.
 
+<p align="center">
+  <img src="docs/img/board.jpg" width="480" alt="Waveshare ESP32-S3-AUDIO-Board">
+</p>
+
+## Demo
+
+<!-- Video goes here. GitHub renders an uploaded .mp4 inline: drag it into an
+     issue comment, copy the resulting URL, and drop it on its own line. -->
+
+_Coming soon._
+
 ## How it works
 
 The hard part of a prayer clock isn't the audio. It's knowing what time Asr is
@@ -39,6 +50,10 @@ something no human could parse.
 Waveshare ESP32-S3-AUDIO-Board. ESP32-S3R8, 16 MB flash, 8 MB OPI PSRAM, and
 most of the peripherals already soldered on.
 
+<p align="center">
+  <img src="docs/img/board-features.jpg" width="640" alt="Board, front and back">
+</p>
+
 | Part | Where | Job |
 |------|-------|-----|
 | ES8311   | I2C `0x18` | audio codec, speaker out |
@@ -51,7 +66,13 @@ most of the peripherals already soldered on.
 I2C is SDA `GPIO11`, SCL `GPIO10`. I2S is MCLK `GPIO12`, BCLK `GPIO13`,
 LRCK `GPIO14`, data out `GPIO16`.
 
-Three things that cost me an evening each, so they won't cost you one:
+Waveshare's own map of the board, which is worth pinning up somewhere:
+
+<p align="center">
+  <img src="docs/img/board-annotated.jpg" width="620" alt="Peripheral and pin map">
+</p>
+
+Four things that cost me an evening each, so they won't cost you one:
 
 **Never write to port 0 of the TCA9555.** Two of those pins will disable USB
 and force you into manual download mode before every single flash. Which two
@@ -61,6 +82,12 @@ by one. I stopped caring and only ever read-modify-write port 1.
 **The ring is RGB order, not GRB.** WS2812B is conventionally GRB and every
 example you'll find says so. This one isn't. I spent a while wondering why the
 error colour was green.
+
+**The I2S data pins are labelled from the codec's side.** That map says
+`GPIO15 = I2S_DOUT` and `GPIO16 = I2S_DIN`, which reads like the ESP32 should
+transmit on 15. It shouldn't. GPIO16 goes to the ES8311's DSDIN and that's the
+one that makes sound; GPIO15 is the microphone ADC talking back. `setPins()`
+in `audio.cpp` passes 16 as DOUT and `-1` as DIN.
 
 **Volume is not a percentage.** More on that below.
 
@@ -170,3 +197,7 @@ Spell Fajr correctly and Daniel calls it "Fajjer".
 
 `BOOT_DEMO` in `config.h` plays the full adhan once on every boot. Useful while
 you're showing it off. Turn it off before it lives on a shelf.
+
+Board photos and the pin map are Waveshare's, from the
+[ESP32-S3-AUDIO-Board wiki](https://www.waveshare.com/wiki/ESP32-S3-AUDIO-Board),
+reproduced here for reference.
