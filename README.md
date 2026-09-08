@@ -9,7 +9,7 @@ a day through a speaker the size of a coin.
 Cut the network and it does not care.
 
 <p align="center">
-  <img src="docs/img/board.jpg" width="480" alt="Waveshare ESP32-S3-AUDIO-Board">
+  <img src="docs/img/hero.jpg" width="760" alt="The clock, ring lit green and armed">
 </p>
 
 ## Demo
@@ -257,5 +257,5 @@ correctly and Daniel says "Fajjer".
 `BOOT_DEMO` in `config.h` plays the full adhan on every boot. Useful while
 demonstrating it. Turn it off before the device lives on a shelf.
 
-Board photos and the pin map are Waveshare's, from the
+The bare-board photo and the pin map are Waveshare's, from the
 [ESP32-S3-AUDIO-Board wiki](https://www.waveshare.com/wiki/ESP32-S3-AUDIO-Board).
