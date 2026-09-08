@@ -1,0 +1,10 @@
+# Real credentials - copy secrets.h.example to secrets.h
+azan/secrets.h
+
+# Build output
+build/
+*.bin.tmp
+littlefs.bin
+
+# macOS
+.DS_Store
