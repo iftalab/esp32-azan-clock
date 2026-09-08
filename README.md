@@ -14,10 +14,10 @@ Cut the network and it does not care.
 
 ## Demo
 
-<!-- Video goes here. GitHub renders an uploaded .mp4 inline: drag it into an
-     issue comment, copy the resulting URL, and drop it on its own line. -->
+https://github.com/user-attachments/assets/049043a8-0a8f-44ad-95f1-d51a2bce29c5
 
-_Coming soon._
+Sound on. Green is the boot self-test, blue is the sync, and the rest is the
+buttons answering out loud.
 
 ## The prayer people miss
 
