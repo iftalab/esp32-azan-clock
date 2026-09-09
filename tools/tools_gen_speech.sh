@@ -50,8 +50,12 @@ NOW=("It is time for Fazaar"
   done
   echo "hour|hour"
   echo "hours|hours"
-  echo "hour_and|hour and"
-  echo "hours_and|hours and"
+  # The comma is load-bearing. "hours and" renders as one blob, /aUez end/,
+  # which is "thousand" without its leading /th/ - and after "two" the ear
+  # supplies the missing consonant. The comma makes `say` put ~0.4 s of pause
+  # inside the clip, which breaks the fusion. A full stop does nothing here.
+  echo "hour_and|hour, and"
+  echo "hours_and|hours, and"
   echo "minute|minute"
   echo "minutes|minutes"
   echo "lessmin|less than a minute"
