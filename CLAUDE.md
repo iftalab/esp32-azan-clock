@@ -152,8 +152,16 @@ years; `prayer.cpp` re-fetches with 12 monthly Aladhan calls.
 Prayer times are **not** identical year to year: 2026 and 2027 match exactly,
 2028 drifts ~1 min (leap years shift the calendar against the sun).
 
-Config: Dubai 25.2048/55.2708, Aladhan **method 16** ("Dubai"), **school 0**
-(non-Hanafi Asr), TZ `<+04>-4` (POSIX inverts the sign).
+Config: Sydney -33.8688/151.2093, Aladhan **method 3** (MWL), **school 0**
+(non-Hanafi Asr), `TZ_NAME` `Australia/Sydney` (sent to Aladhan as
+`timezonestring`), TZ `AEST-10AEDT,M10.1.0,M4.1.0/3`. `tools_gen_years.py`
+parses these from `config.h` and aborts if Aladhan answers in another zone.
+Tables are local wall-clock **with DST**, so comparisons stay wall-clock.
+
+**RTC holds UTC** (`rtcRead/rtcWrite` take `time_t`). Local time is ambiguous
+once DST exists. NVS key `rtcutc` marks the RTC as UTC; until it is set
+(boards flashed with the old Dubai firmware), the RTC is ignored and the clock
+falls back to NTP, then the build time.
 
 ### Keys (TCA9555 port 1, active low)
 

@@ -1,4 +1,4 @@
-// Azan clock - Dubai, Aladhan method 16, non-Hanafi Asr.
+// Azan clock - Sydney, Aladhan method 3 (MWL), non-Hanafi Asr.
 //
 //   PCF85063 RTC  keeps the date across power cuts
 //   LittleFS      adhan.wav, a year of prayer times (3.6 KB), speech clips
@@ -69,10 +69,17 @@ static bool playbackTick() {
 
 // ------------------------------------------------------------------- time
 
+// Firmware before the move to Sydney stored local Dubai time in the RTC.
+// Until this build has written UTC once, the RTC contents are not trusted.
+static bool rtcHoldsUtc() { return prefs.getBool("rtcutc", false); }
+
+static void rtcWriteUtc(time_t epoch) {
+  if (rtcWrite(epoch) && !rtcHoldsUtc()) prefs.putBool("rtcutc", true);
+}
+
 static void applyRtcToSystem() {
-  struct tm t;
-  if (!rtcRead(t)) return;
-  time_t epoch = mktime(&t);              // interpreted in TZ_SPEC
+  time_t epoch;
+  if (!rtcRead(epoch)) return;            // UTC, so no TZ or DST involved
   if (epoch < 1700000000) return;         // clearly nonsense, ignore
   struct timeval tv = { .tv_sec = epoch, .tv_usec = 0 };
   settimeofday(&tv, nullptr);
@@ -91,11 +98,12 @@ static void seedFromBuildTime() {
   const char *p = strstr(MON, mon);
   if (!p) return;
   t.tm_mon = (p - MON) / 3;  t.tm_mday = day;  t.tm_year = year - 1900;
-  t.tm_hour = hh;  t.tm_min = mm;  t.tm_sec = ss;  t.tm_isdst = 0;
+  t.tm_hour = hh;  t.tm_min = mm;  t.tm_sec = ss;
+  t.tm_isdst = -1;                        // build host's wall clock; let TZ decide
   time_t epoch = mktime(&t);
   struct timeval tv = { .tv_sec = epoch, .tv_usec = 0 };
   settimeofday(&tv, nullptr);
-  rtcWrite(t);
+  rtcWriteUtc(epoch);
   timeValid = true;
   Serial.printf("clock: seeded from build time %s %s (approximate)\n",
                 __DATE__, __TIME__);
@@ -109,7 +117,7 @@ static bool ntpSync() {
     Serial.println("ntp: no answer");
     return false;
   }
-  rtcWrite(t);                            // RTC now survives the next outage
+  rtcWriteUtc(time(nullptr));             // RTC now survives the next outage
   timeValid = true;
   Serial.printf("ntp: %04d-%02d-%02d %02d:%02d:%02d\n", t.tm_year + 1900,
                 t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
@@ -273,6 +281,7 @@ void setup() {
   audioAmplifier(false);
 
   if (!rtcBegin()) Serial.println("rtc: not responding");
+  else if (!rtcHoldsUtc()) Serial.println("rtc: holds old local-time format, ignoring");
   else if (rtcValid()) { applyRtcToSystem(); Serial.println("rtc: time restored"); }
   else Serial.println("rtc: oscillator was stopped, time unknown");
 

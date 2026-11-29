@@ -1,14 +1,19 @@
 #pragma once
 
 // ---------------------------------------------------------------- location
-// Dubai. Aladhan method 16 ("Dubai"), school 0 = non-Hanafi Asr.
-#define LAT     "25.2048"
-#define LON     "55.2708"
-#define METHOD  16
+// Sydney. Aladhan method 3 (Muslim World League), school 0 = non-Hanafi Asr.
+// tools/tools_gen_years.py reads these lines, so keep the format.
+#define LAT     "-33.8688"
+#define LON     "151.2093"
+#define METHOD  3
 #define SCHOOL  0
+// IANA zone sent to Aladhan so its wall-clock times match TZ_SPEC below.
+#define TZ_NAME "Australia/Sydney"
 
-// UTC+4, no DST. POSIX TZ strings have the sign inverted - "-4" means +4.
-#define TZ_SPEC "<+04>-4"
+// AEST UTC+10, AEDT UTC+11 from the first Sunday of October 02:00 to the first
+// Sunday of April 03:00. POSIX TZ strings have the sign inverted.
+// The prayer tables are local wall-clock, DST included; the RTC holds UTC.
+#define TZ_SPEC "AEST-10AEDT,M10.1.0,M4.1.0/3"
 
 // ------------------------------------------------------------------- audio
 // 72 -> ES8311 DAC reg 178 -> -4 dB. The 0..100 scale is NOT linear:

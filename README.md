@@ -193,8 +193,10 @@ esptool with `--before no-reset`. There is no software fix.
 ## Configuration
 
 `azan/config.h` holds latitude, longitude, the Aladhan calculation method, the
-Asr school and a POSIX timezone string. It ships set for Dubai, method 16,
-school 0. POSIX inverts the sign: UTC+4 is written `<+04>-4`.
+Asr school, the IANA zone name and a POSIX timezone string. It ships set for
+Sydney, method 3 (Muslim World League), school 0, zone `Australia/Sydney`.
+POSIX inverts the sign and spells out daylight saving:
+`AEST-10AEDT,M10.1.0,M4.1.0/3`. The table generator reads `config.h` directly.
 
 Change those, then rebuild the tables:
 

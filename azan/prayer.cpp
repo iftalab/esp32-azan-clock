@@ -73,8 +73,8 @@ static bool fetchMonth(int year, int month, uint16_t *table, char *buf, size_t b
   char url[192];
   snprintf(url, sizeof(url),
            "https://api.aladhan.com/v1/calendar/%d/%d"
-           "?latitude=%s&longitude=%s&method=%d&school=%d",
-           year, month, LAT, LON, METHOD, SCHOOL);
+           "?latitude=%s&longitude=%s&method=%d&school=%d&timezonestring=%s",
+           year, month, LAT, LON, METHOD, SCHOOL, TZ_NAME);
 
   WiFiClientSecure client;
   client.setInsecure();          // prayer times are not a secret; no CA bundle

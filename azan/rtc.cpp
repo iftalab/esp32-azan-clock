@@ -41,22 +41,35 @@ bool rtcValid() {
   return (s & 0x80) == 0;   // OS set => oscillator stopped, contents meaningless
 }
 
-bool rtcRead(struct tm &out) {
+// Days from 1970-01-01 to y-m-d (proleptic Gregorian). newlib has no timegm,
+// and mktime would apply TZ, which is exactly what must not happen here.
+static int64_t daysFromCivil(int y, int m, int d) {
+  y -= m <= 2;
+  int64_t era = (y >= 0 ? y : y - 399) / 400;
+  int yoe = y - era * 400;
+  int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + doe - 719468;
+}
+
+bool rtcRead(time_t &epoch) {
   uint8_t b[7];
   if (!rd(REG_SECONDS, b, 7)) return false;
   if (b[0] & 0x80) return false;
-  out.tm_sec  = bcd2dec(b[0] & 0x7F);
-  out.tm_min  = bcd2dec(b[1] & 0x7F);
-  out.tm_hour = bcd2dec(b[2] & 0x3F);
-  out.tm_mday = bcd2dec(b[3] & 0x3F);
-  out.tm_wday = b[4] & 0x07;
-  out.tm_mon  = bcd2dec(b[5] & 0x1F) - 1;
-  out.tm_year = bcd2dec(b[6]) + 100;   // chip stores 00..99 meaning 2000..2099
-  out.tm_isdst = 0;
+  int sec  = bcd2dec(b[0] & 0x7F);
+  int min  = bcd2dec(b[1] & 0x7F);
+  int hour = bcd2dec(b[2] & 0x3F);
+  int mday = bcd2dec(b[3] & 0x3F);
+  int mon  = bcd2dec(b[5] & 0x1F);
+  int year = bcd2dec(b[6]) + 2000;     // chip stores 00..99 meaning 2000..2099
+  epoch = (time_t)(daysFromCivil(year, mon, mday) * 86400 +
+                   hour * 3600 + min * 60 + sec);
   return true;
 }
 
-bool rtcWrite(const struct tm &in) {
+bool rtcWrite(time_t epoch) {
+  struct tm in;
+  gmtime_r(&epoch, &in);
   uint8_t c1;
   if (!rd(REG_CTRL1, &c1, 1)) return false;
 

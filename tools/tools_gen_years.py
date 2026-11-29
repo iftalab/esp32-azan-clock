@@ -7,11 +7,28 @@ Run this on the Mac so the device works before it has ever seen WiFi.
 """
 
 import json
+import pathlib
+import re
 import struct
 import sys
 import urllib.request
 
-LAT, LON, METHOD, SCHOOL = "25.2048", "55.2708", 16, 0
+CONFIG = pathlib.Path(__file__).resolve().parent.parent / "azan" / "config.h"
+
+
+def config(name):
+    """One #define from config.h, so the tables and the firmware never disagree."""
+    m = re.search(
+        rf'^#define\s+{name}\s+"?([^"\s]+)"?', CONFIG.read_text(), re.MULTILINE
+    )
+    if not m:
+        sys.exit(f"{CONFIG}: no #define {name}")
+    return m.group(1)
+
+
+LAT, LON, METHOD, SCHOOL, TZ_NAME = (
+    config(k) for k in ("LAT", "LON", "METHOD", "SCHOOL", "TZ_NAME")
+)
 # Chronological, matching N_SLOTS / S_* in prayer.h.
 KEYS = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
 UNKNOWN = 0xFFFF
@@ -33,8 +50,12 @@ def build(year, out):
         url = (
             f"https://api.aladhan.com/v1/calendar/{year}/{m}"
             f"?latitude={LAT}&longitude={LON}&method={METHOD}&school={SCHOOL}"
+            f"&timezonestring={TZ_NAME}"
         )
         days = json.load(urllib.request.urlopen(url, timeout=30))["data"]
+        tz = days[0]["meta"]["timezone"]
+        if tz != TZ_NAME:
+            sys.exit(f"Aladhan answered in {tz}, expected {TZ_NAME}")
         for entry in days:
             g = entry["date"]["gregorian"]["date"]  # DD-MM-YYYY
             dd, mm, yy = (int(x) for x in g.split("-"))
