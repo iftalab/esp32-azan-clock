@@ -8,6 +8,7 @@
 #     units are stitched.
 #   - Prayer names must be spelled phonetically or `say` mangles them.
 #     Fajr -> "Fazaar" (the real spelling came out "Fajjer").
+#     Dhuhr -> "Zuhoor" ("Juhaar" was heard as "Jumuah", "Zuu-hoor" sounded wrong).
 set -e
 VOICE=Daniel
 RATE=170              # words per minute; the 175 default was slightly rushed
@@ -32,13 +33,13 @@ export VOICE RATE OUT
 # time that matters, not the next prayer.
 NEXT=("Next prayer is Fazaar, in"
       "Sunrise is in"
-      "Next prayer is Juhaar, in"
+      "Next prayer is Zuhoor, in"
       "Next prayer is Asaar, in"
       "Next prayer is Magreeb, in"
       "Next prayer is Ishaa, in")
 NOW=("It is time for Fazaar"
      "It is sunrise"
-     "It is time for Juhaar"
+     "It is time for Zuhoor"
      "It is time for Asaar"
      "It is time for Magreeb"
      "It is time for Ishaa")

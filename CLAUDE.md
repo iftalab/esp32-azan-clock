@@ -187,7 +187,7 @@ Only numbers and units are stitched, with a 150 ms gap at each join. The first
 attempt concatenated single words with no gaps and was unintelligible.
 
 Prayer names need phonetic spellings or `say` mangles them:
-`Fazaar`, `Juhaar`, `Asaar`, `Magreeb`, `Ishaa`. ("Fajr" came out "Fajjer".)
+`Fazaar`, `Zuhoor`, `Asaar`, `Magreeb`, `Ishaa`. ("Fajr" came out "Fajjer".)
 
 ### Boot sequence
 

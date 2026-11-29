@@ -253,7 +253,7 @@ the box. Any 16 kHz/16-bit mono WAV replaces it. The MIT licence on this repo
 covers the code, not that file.
 
 Speech comes from macOS `say`, voice Daniel. Prayer names must be misspelled to
-be pronounced: `Fazaar`, `Juhaar`, `Asaar`, `Magreeb`, `Ishaa`. Spell Fajr
+be pronounced: `Fazaar`, `Zuhoor`, `Asaar`, `Magreeb`, `Ishaa`. Spell Fajr
 correctly and Daniel says "Fajjer".
 
 `BOOT_DEMO` in `config.h` plays the full adhan on every boot. Useful while
