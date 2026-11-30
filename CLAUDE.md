@@ -139,7 +139,7 @@ colour order is still right.
 ## `azan/` — the clock
 
 Modules: `azan.ino` (scheduler + keys), `audio.*` (ES8311/I2S/WAV + chime),
-`speech.*` (spoken status), `ring.*`, `rtc.*` (PCF85063), `prayer.*` (cache +
+`speech.*` (spoken status), `provision.*` (BLE WiFi pairing), `ring.*`, `rtc.*` (PCF85063), `prayer.*` (cache +
 Aladhan fetch), `config.h`, `secrets.h` (WiFi — gitignored; copy `secrets.h.example`).
 
 **Runs fully offline.** `data/p2026.bin` and `data/p2027.bin` hold a year each:
@@ -168,12 +168,29 @@ falls back to NTP, then the build time.
 | Key | Tap | Hold 1.2 s |
 |-----|-----|------------|
 | Key1 (EXIO9)  | play adhan / stop it while playing | — |
-| Key2 (EXIO10) | speak next slot + time remaining (sunrise, not Dhuhr, while the Fajr window is open) | — |
+| Key2 (EXIO10) | speak next slot + time remaining (sunrise, not Dhuhr, while the Fajr window is open) | BLE WiFi pairing on/off |
 | Key3 (EXIO11) | cycle volume quiet(68)/normal(72)/loud(76), saved to NVS | re-sync WiFi+NTP+times |
 
 A press that stops playback must not re-trigger on release — `playAdhan()`
 drains the keys before returning, and `loop()` re-reads `prevKeys` after any
 blocking action. Without both, stopping the adhan instantly restarted it.
+
+### BLE WiFi pairing (verified with a phone 2026-11-30)
+
+`provision.cpp` drives ESP-IDF `network_provisioning` directly (not the
+`WiFiProv` wrapper, which skips pairing if any credentials are already saved).
+Phone side: Espressif **ESP BLE Provisioning** app, Security 1, name
+`PAIR_NAME` `PROV_azan`, PoP `PAIR_POP` (default `azan1234`, override in
+`secrets.h`). Non-blocking; `pollPairing()` in `loop()` acts on events.
+
+- Must include `esp32-hal-alloc-ble-mem.h`, or the core frees BLE RAM at boot.
+- Scheme handler is `NONE`, not `FREE_BTDM`: freeing BT memory is permanent
+  until reboot and pairing must be repeatable.
+- On success wait for `NETWORK_PROV_END` (<=5 s) before deinit, or the app
+  reports a failure.
+- NVS `phonewifi` = a phone paired once; then `WiFi.begin()` uses the driver's
+  saved config and `secrets.h` is ignored. Without it, `secrets.h` as before.
+- NimBLE + provisioning cost ~275 KB of app (1.40 MB of the 4 MB slot).
 
 ### Speech
 

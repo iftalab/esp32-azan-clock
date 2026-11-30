@@ -137,7 +137,7 @@ loud, so the device never needs to be looked at.
 | Key | Tap | Hold 1.2 s |
 |-----|-----|------------|
 | 1 | play the adhan; press again to stop it | — |
-| 2 | speak the next prayer and the time remaining | — |
+| 2 | speak the next prayer and the time remaining | pair WiFi from a phone over BLE (hold again to cancel) |
 | 3 | volume: quiet, normal, loud — saved to NVS | re-sync WiFi, NTP and prayer times |
 
 **Key 2** is the feature described above. Sunrise occupies slot 1 of the
@@ -153,6 +153,16 @@ Holding it forces a full re-sync — WiFi, NTP into the RTC, then a fresh pull o
 the year — with the ring blue while it runs and *"synced"* or *"offline"* at
 the end. This is the only operation in the project that requires a network, and
 it has to be asked for by hand.
+
+**Holding Key 2** sets up WiFi from a phone, no reflash needed. The ring
+pulses blue and the clock advertises over BLE as `PROV_azan` for five minutes.
+On the phone, Espressif's free **ESP BLE Provisioning** app (iOS / Android):
+*Provision Device* → *I don't have a QR code* → `PROV_azan` → proof of
+possession `azan1234` (override with `#define PAIR_POP` in `secrets.h`) → pick
+a 2.4 GHz network. The clock says *"Wi-Fi connected"* and syncs its time. A
+wrong password keeps pairing open for a retry. A network paired this way takes
+precedence over `secrets.h` from then on. With no network known at all, the
+clock offers pairing by itself at boot.
 
 **Key 1** carries a subtlety worth knowing before you copy the pattern. The
 press that stops the adhan is still physically down when playback ends, so its

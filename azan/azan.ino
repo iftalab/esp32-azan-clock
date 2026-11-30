@@ -19,6 +19,7 @@
 
 #include <Wire.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <time.h>
@@ -31,6 +32,7 @@
 #include "ring.h"
 #include "rtc.h"
 #include "prayer.h"
+#include "provision.h"
 
 static uint16_t todayTimes[N_SLOTS];
 static bool     haveToday = false;
@@ -124,14 +126,37 @@ static bool ntpSync() {
   return true;
 }
 
-static bool wifiConnect() {
-  if (strcmp(WIFI_SSID, "YOUR_WIFI_NAME") == 0) {
-    Serial.println("wifi: secrets.h not filled in, staying offline");
+// A network sent from a phone (hold Key2) wins over secrets.h. Until a phone
+// has paired once, secrets.h is used exactly as before. The phone's network
+// lives in the WiFi driver's own NVS storage; "phonewifi" just says to use it.
+static bool pairedFromPhone() { return prefs.getBool("phonewifi", false); }
+
+static bool wifiHaveCreds() {
+  return pairedFromPhone() || strcmp(WIFI_SSID, "YOUR_WIFI_NAME") != 0;
+}
+
+// Starts joining the chosen network and returns at once.
+static bool wifiBegin() {
+  if (!wifiHaveCreds()) {
+    Serial.println("wifi: no network saved - hold Key2 to pair from a phone");
     return false;
   }
-  Serial.printf("wifi: joining %s ", WIFI_SSID);
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  if (pairedFromPhone()) {
+    wifi_config_t c = {};
+    esp_wifi_get_config(WIFI_IF_STA, &c);
+    Serial.printf("wifi: joining %s (paired from phone) ", (const char *)c.sta.ssid);
+    WiFi.begin();                         // saved config
+  } else {
+    Serial.printf("wifi: joining %s ", WIFI_SSID);
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+  }
+  return true;
+}
+
+static bool wifiConnect() {
+  if (pairActive()) return WiFi.status() == WL_CONNECTED;   // pairing owns the radio
+  if (!wifiBegin()) return false;
   uint32_t start = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - start < WIFI_TIMEOUT_MS) {
     delay(250);
@@ -237,6 +262,38 @@ static void sayNextPrayer() {
   speakNextPrayer(idx, mins);
 }
 
+static void startPairing() {
+  if (pairStart(PAIR_TIMEOUT_MS)) speakClip("pair");
+  else                            speakClip("pairend");
+}
+
+// Acts on whatever the BLE pairing reported since the last call.
+static void pollPairing() {
+  switch (pairPoll()) {
+    case PAIR_NONE:
+      return;
+    case PAIR_BAD_CREDS:
+      speakClip("pairbad");
+      return;
+    case PAIR_CONNECTED: {
+      prefs.putBool("phonewifi", true);
+      Serial.printf("wifi: %s\n", WiFi.localIP().toString().c_str());
+      speakClip("paired");
+      struct tm t;
+      if (ntpSync() && getLocalTime(&t, 100)) {
+        ensureYear(t.tm_year + 1900);
+        loadDay(t);
+      }
+      printStatus();
+      return;
+    }
+    case PAIR_STOPPED:
+      speakClip("pairend");
+      wifiBegin();                        // back to the previous network, if any
+      return;
+  }
+}
+
 static void resync() {
   Serial.println("re-sync");
   ringSolid(0, 0, 120);
@@ -286,6 +343,7 @@ void setup() {
   else Serial.println("rtc: oscillator was stopped, time unknown");
 
   bool online = wifiConnect();
+  bool pairAtBoot = !wifiHaveCreds();     // nothing to join: offer pairing
   if (online) {
     ntpSync();
     struct tm t;
@@ -308,6 +366,7 @@ void setup() {
   if (!timeValid)      speakClip("noclock");
   else if (!online)    speakClip("offline");
   else                 speakClip("ready");
+  if (pairAtBoot)      startPairing();
   delay(200);
   sayNextPrayer();
 
@@ -345,6 +404,10 @@ void loop() {
 
     if (now && !handledHold[k] && millis() - downAt[k] >= HOLD_MS) {
       handledHold[k] = true;
+      if (k == 1) {                               // Key2 held
+        if (pairActive()) pairStop(); else startPairing();
+        consumed = true;
+      }
       if (k == 2) { resync(); consumed = true; }  // Key3 held
     }
 
@@ -365,6 +428,8 @@ void loop() {
   // so a key held through it is not seen as a brand new press.
   prevKeys = consumed ? keysRaw() : keys;
   if (consumed) for (int k = 0; k < 3; k++) handledHold[k] = true;
+
+  pollPairing();
 
   if (millis() - lastTick < 250) { delay(10); return; }
   lastTick = millis();
@@ -394,7 +459,8 @@ void loop() {
     }
 
     // Quiet hour for housekeeping: NTP drift, and next year's table.
-    if (now.tm_hour == 3 && now.tm_min == 17 && lastSyncDay != now.tm_yday) {
+    if (now.tm_hour == 3 && now.tm_min == 17 && lastSyncDay != now.tm_yday &&
+        !pairActive()) {
       lastSyncDay = now.tm_yday;
       Serial.println("nightly sync");
       if (WiFi.status() != WL_CONNECTED) wifiConnect();
@@ -407,7 +473,8 @@ void loop() {
 
   // ---- idle ring: green normally, amber in the run-up to a prayer
   int idx, mins;
-  if (!haveToday)                              ringBreathe(120, 40, 0);
+  if (pairActive())                            ringBreathe(0, 40, 255);
+  else if (!haveToday)                         ringBreathe(120, 40, 0);
   else if (nextPrayer(now, idx, mins) && mins <= PREPRAYER_WARN_MIN)
                                                ringBreathe(255, 90, 0);
   else                                         ringBreathe(0, 90, 40);

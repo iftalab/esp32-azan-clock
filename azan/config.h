@@ -53,6 +53,16 @@
 #define NTP_TIMEOUT_MS    15000
 #define PREPRAYER_WARN_MIN 10     // ring turns amber this long before a prayer
 
+// BLE WiFi pairing (hold Key2). The phone side is Espressif's free
+// "ESP BLE Provisioning" app; it lists devices whose name starts with PROV_.
+// The proof of possession is the code the app asks for. Override it in
+// secrets.h so the committed default is not the one in use.
+#define PAIR_NAME       "PROV_azan"
+#ifndef PAIR_POP
+#define PAIR_POP        "azan1234"
+#endif
+#define PAIR_TIMEOUT_MS (5UL * 60 * 1000)
+
 // Play the full adhan once at boot, with the ring animating. Handy while
 // showing the thing off; set to 0 once it lives on a shelf.
 #define BOOT_DEMO 1

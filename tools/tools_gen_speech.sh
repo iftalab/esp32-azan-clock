@@ -68,6 +68,10 @@ NOW=("It is time for Fazaar"
   echo "noclock|The clock is not set."
   echo "synced|Time synchronised."
   echo "ready|Azan clock ready."
+  echo "pair|Pairing mode. Open the E S P, B L E Provisioning app on your phone."
+  echo "paired|Wi-Fi connected."
+  echo "pairbad|That did not work. Check the Wi-Fi password, and try again."
+  echo "pairend|Pairing stopped."
   for n in $(seq 1 59); do echo "n$n|$n"; done
 } | xargs -P 8 -I{} bash -c 'IFS="|" read -r n t <<< "{}"; gen "$n" "$t"'
 
